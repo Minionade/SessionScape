@@ -34,7 +34,7 @@ namespace SessionScape.Server.Simulation.Gathering {
     _paths.RequestPath((action.Player.X,action.Player.Z),destination,(path,success)=>{
      if(!success){Reply(action,tick,false,"Unable to reach that resource.");return;}
      action.Player.Movement.SetPath(path,success);
-     _sessions[action.Player.Id.ToString()]=new Session{Player=action.Player,Definition=def,InstanceId=id,NextAttempt=tick+3};
+     _sessions[action.Player.Id.ToString()]=new Session{Player=action.Player,Definition=def,InstanceId=id,NextAttempt=tick+def.AttemptIntervalTicks};
      Reply(action,tick,true,"");Notify(action.Player,"You begin gathering.");
     });
     return;
@@ -48,7 +48,7 @@ namespace SessionScape.Server.Simulation.Gathering {
    foreach(var pair in _sessions.ToArray()){
     var s=pair.Value;var target=FindAsset(s.InstanceId);
     if(target==null||Math.Abs(s.Player.X-target.Value.WorldX)>1.5||Math.Abs(s.Player.Z-target.Value.WorldZ)>1.5)continue;
-    if(tick<s.NextAttempt)continue;s.NextAttempt=tick+3;
+    if(tick<s.NextAttempt)continue;s.NextAttempt=tick+s.Definition.AttemptIntervalTicks;
     var account=s.Player.Account;var progress=account.Skills.GetValueOrDefault(s.Definition.Skill)??new SkillProgress();
     double chance=Math.Min(.95,s.Definition.BaseSuccessChance+(progress.Level-s.Definition.RequiredLevel)*.006);
     if(_random.NextDouble()>chance)continue;

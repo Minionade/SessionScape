@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using SessionScape.Main.Skills;
 namespace SessionScape.Server.Simulation.Gathering {
-public sealed class GatheringDefinition { public string AssetLabel{get;init;}=""; public SkillType Skill{get;init;} public int RequiredLevel{get;init;} public int ToolItemId{get;init;} public int ProductItemId{get;init;} public double Experience{get;init;} public int RespawnTicks{get;init;}=30; public double BaseSuccessChance{get;init;}=.25; }
+public sealed class GatheringDefinition { public string AssetLabel{get;init;}=""; public SkillType Skill{get;init;} public int RequiredLevel{get;init;} public int ToolItemId{get;init;} public int ProductItemId{get;init;} public double Experience{get;init;} public int RespawnTicks{get;init;}=30; public int AttemptIntervalTicks{get;init;}=1; public double BaseSuccessChance{get;init;}=.25; }
 public static class GatheringDefinitions {
  public const int BronzePickaxe=1001,IronPickaxe=1002,SteelPickaxe=1003,MithrilPickaxe=1004,AdamantPickaxe=1005,RunePickaxe=1006;
  public const int BronzeAxe=1101,IronAxe=1102,SteelAxe=1103,MithrilAxe=1104,AdamantAxe=1105,RuneAxe=1106;
