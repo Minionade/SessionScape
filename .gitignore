@@ -79,4 +79,7 @@ crashlytics-build.properties
 *.bin
 *.manifest
 *.dll
+*.acct
 /Client/Library/
+/Client/Temp
+/Client/Temp
