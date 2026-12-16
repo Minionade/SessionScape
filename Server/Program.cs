@@ -131,6 +131,9 @@ void HandleClient(TcpClient client)
 
         world.AddPlayer(connectedPlayer);
         joined = true;
+        miningHandler.SendCurrentStates(player);
+        woodcuttingHandler.SendCurrentStates(player);
+        fishingHandler.SendCurrentStates(player);
         TickLoop.OnTick += player.Movement.RestoreRunEnergy;
 
         world.BroadcastToAll(MessageEnvelope.Create(MessageType.EntityUpdate, 0, 0,

@@ -30,6 +30,7 @@ namespace SessionScape.Main.Protocol
 
         InventorySnapshot = 5101,
         SkillSnapshot = 5102,
-        GatheringUpdate = 5103
+        GatheringUpdate = 5103,
+        ResourceNodeStateUpdate = 5104
     }
 }

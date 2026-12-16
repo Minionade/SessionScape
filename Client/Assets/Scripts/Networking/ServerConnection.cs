@@ -49,6 +49,7 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         private readonly ConcurrentQueue<InventorySnapshot> _inventoryQueue = new();
         private readonly ConcurrentQueue<SkillSnapshot> _skillsQueue = new();
         private readonly ConcurrentQueue<string> _gatheringQueue = new();
+        private readonly ConcurrentQueue<ResourceNodeStateUpdate> _resourceNodeStateQueue = new();
         private InventorySnapshot _inventory = new();
         private SkillSnapshot _skills = new();
         private enum OpenPanel
@@ -129,6 +130,8 @@ namespace SessionScape.Client.Assets.Scripts.Networking
             while (_inventoryQueue.TryDequeue(out var inventory)) _inventory = inventory;
             while (_skillsQueue.TryDequeue(out var skills)) _skills = skills;
             while (_gatheringQueue.TryDequeue(out var message)) _chatLog.Add(message);
+            while (_resourceNodeStateQueue.TryDequeue(out var state))
+                mapLoader.SetResourceNodeDepleted(state.InstanceId, state.IsDepleted);
 
             if (_entityManager.PlayerEntity != null)
             {
@@ -163,6 +166,7 @@ namespace SessionScape.Client.Assets.Scripts.Networking
             _registry.Register(new InventorySnapshotHandler(_inventoryQueue));
             _registry.Register(new SkillSnapshotHandler(_skillsQueue));
             _registry.Register(new GatheringUpdateHandler(_gatheringQueue));
+            _registry.Register(new ResourceNodeStateUpdateHandler(_resourceNodeStateQueue));
             _registry.Register(new EntityMovementUpdateHandler(_entityManager));
             _registry.Register(new RunUpdateHandler(_entityManager));
             _registry.Register(new RunEnergyUpdateHandler(_runEnergyUpdateQueue));

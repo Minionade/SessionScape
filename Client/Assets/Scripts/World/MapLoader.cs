@@ -9,15 +9,22 @@ namespace SessionScape.Client.Assets.Scripts.World
         [SerializeField] private AssetRegistry assetRegistry;
 
         public Dictionary<(int x, int z), ChunkObject> Chunkmap { get; } = new();
+        private readonly Dictionary<int, WorldPropAsset> _worldProps = new();
 
         public bool TryGetChunk(int x, int z, out ChunkObject chunk) => Chunkmap.TryGetValue((x, z), out chunk);
+
+        public void SetResourceNodeDepleted(int instanceId, bool depleted)
+        {
+            if (_worldProps.TryGetValue(instanceId, out WorldPropAsset prop) && prop != null)
+                prop.SetDepleted(depleted);
+        }
 
         public bool TryGetChunk(Vector3 worldPosition, out ChunkObject chunk)
         {
             float chunkWorldSize = WorldConstants.ChunkSize * WorldConstants.TileSize;
             float chunkWorldHalf = chunkWorldSize / 2;
 
-            int chunkX = Mathf.FloorToInt((worldPosition.x +  chunkWorldHalf) / chunkWorldSize);
+            int chunkX = Mathf.FloorToInt((worldPosition.x + chunkWorldHalf) / chunkWorldSize);
             int chunkZ = Mathf.FloorToInt((worldPosition.z + chunkWorldHalf) / chunkWorldSize);
 
             return TryGetChunk(chunkX, chunkZ, out chunk);
@@ -40,7 +47,6 @@ namespace SessionScape.Client.Assets.Scripts.World
                 return false;
 
             tile = chunk.Data.Tilemap[index];
-
             return true;
         }
 
@@ -96,7 +102,12 @@ namespace SessionScape.Client.Assets.Scripts.World
 
                 GameObject instance = Instantiate(prefab, chunkGameObject.transform);
                 var worldAsset = instance.GetComponent<WorldPropAsset>();
-                if (worldAsset != null) worldAsset.InstanceId = asset.InstanceId;
+                if (worldAsset != null)
+                {
+                    worldAsset.InstanceId = asset.InstanceId;
+                    _worldProps[asset.InstanceId] = worldAsset;
+                }
+
                 instance.transform.localPosition = new Vector3(asset.X, asset.Y, asset.Z);
                 instance.transform.localRotation = Quaternion.Euler(0, asset.RotationY, 0);
                 instance.transform.localScale = new Vector3(asset.ScaleX, asset.ScaleY, asset.ScaleZ);
@@ -109,6 +120,9 @@ namespace SessionScape.Client.Assets.Scripts.World
         {
             if (Chunkmap.TryGetValue((x, z), out ChunkObject chunk))
             {
+                foreach (WorldPropAsset prop in chunk.GetComponentsInChildren<WorldPropAsset>(true))
+                    _worldProps.Remove(prop.InstanceId);
+
                 Object.Destroy(chunk.gameObject);
                 Chunkmap.Remove((x, z));
             }
@@ -117,9 +131,7 @@ namespace SessionScape.Client.Assets.Scripts.World
         public void LoadChunks(IEnumerable<ChunkData> chunks)
         {
             foreach (ChunkData data in chunks)
-            {
                 LoadChunk(data);
-            }
         }
     }
 }
