@@ -178,10 +178,10 @@ namespace SessionScape.Client.Assets.Editor
             if (instance == null)
                 return false;
 
-            Undo.RegisterCreatedObjectUndo(instance, $"Place {entry.AssetLabel}");
             instance.transform.position = placementPosition;
             instance.transform.rotation = Quaternion.Euler(0f, rotationY, 0f);
             instance.transform.localScale = Vector3.one;
+            Undo.RegisterCreatedObjectUndo(instance, $"Place {entry.AssetLabel}");
 
             EditorUtility.SetDirty(chunk);
             EditorSceneManager.MarkSceneDirty(chunk.gameObject.scene);
