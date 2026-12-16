@@ -6,9 +6,9 @@ namespace SessionScape.Client.Assets.Editor
 {
     public static class GatheringNodePrefabGenerator
     {
-        private const string PrefabDirectory = "Client/Assets/Prefabs/GatheringNodes";
-        private const string MaterialDirectory = "Client/Assets/Materials/GatheringNodes";
-        private const string RegistryPath = "Client/Assets/Data/Asset Registry.asset";
+        private const string PrefabDirectory = "Assets/Prefabs/GatheringNodes";
+        private const string MaterialDirectory = "Assets/Materials/GatheringNodes";
+        private const string RegistryPath = "Assets/Data/Asset Registry.asset";
 
         private static Material stoneMaterial;
         private static Material trunkMaterial;
