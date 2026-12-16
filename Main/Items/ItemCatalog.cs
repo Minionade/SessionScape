@@ -2,14 +2,6 @@ using System.Collections.Generic;
 
 namespace SessionScape.Main.Items
 {
-    public sealed class ItemDefinition
-    {
-        public int ItemId { get; init; }
-        public string Name { get; init; } = "";
-        public bool Stackable { get; init; }
-        public int MaxStack { get; init; } = 1;
-    }
-
     public static class ItemCatalog
     {
         private static readonly Dictionary<int, ItemDefinition> Definitions = new()
