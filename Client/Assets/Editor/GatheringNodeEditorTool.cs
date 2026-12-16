@@ -155,14 +155,9 @@ namespace SessionScape.Client.Assets.Editor
                 return false;
             }
 
-            if (chunk.MeshCollider == null)
-                chunk.TryGetComponent(out MeshCollider meshCollider);
-
             MeshCollider collider = chunk.MeshCollider;
             if (collider == null)
-            {
                 chunk.TryGetComponent(out collider);
-            }
 
             if (collider == null)
             {
@@ -190,8 +185,6 @@ namespace SessionScape.Client.Assets.Editor
 
             EditorUtility.SetDirty(chunk);
             EditorSceneManager.MarkSceneDirty(chunk.gameObject.scene);
-            Selection.activeGameObject = instance;
-
             SceneView.RepaintAll();
             return true;
         }
