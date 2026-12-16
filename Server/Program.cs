@@ -51,7 +51,7 @@ var mobAiSystem = new MobAiSystem(world, pathRequestQueue);
 
 var resolver = new InteractionResolver();
 resolver.Register(new WalkHereHandler(world, chunkStreamer, pathRequestQueue));
-var miningHandler = new GatheringHandler(worldMap, world, InteractionVerb.Mine);
+var miningHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Mine);
 var woodcuttingHandler = new GatheringHandler(worldMap, world, InteractionVerb.Chop);
 var fishingHandler = new GatheringHandler(worldMap, world, InteractionVerb.Fish);
 resolver.Register(miningHandler);
