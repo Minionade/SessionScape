@@ -1,1 +1,9 @@
-namespace SessionScape.Main.Skills { public enum SkillType { Mining, Woodcutting, Fishing } }
+namespace SessionScape.Main.Skills
+{
+    public enum SkillType
+    {
+        Mining,
+        Woodcutting,
+        Fishing
+    }
+}
