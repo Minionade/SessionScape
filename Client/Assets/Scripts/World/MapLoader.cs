@@ -95,6 +95,8 @@ namespace SessionScape.Client.Assets.Scripts.World
                     continue;
 
                 GameObject instance = Instantiate(prefab, chunkGameObject.transform);
+                var worldAsset = instance.GetComponent<WorldPropAsset>();
+                if (worldAsset != null) worldAsset.InstanceId = asset.InstanceId;
                 instance.transform.localPosition = new Vector3(asset.X, asset.Y, asset.Z);
                 instance.transform.localRotation = Quaternion.Euler(0, asset.RotationY, 0);
                 instance.transform.localScale = new Vector3(asset.ScaleX, asset.ScaleY, asset.ScaleZ);
