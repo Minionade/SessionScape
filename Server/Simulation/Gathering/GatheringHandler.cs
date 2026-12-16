@@ -44,7 +44,11 @@ namespace SessionScape.Server.Simulation.Gathering {
   }
   public void Stop(PlayerState p)=>_sessions.Remove(p.Id.ToString());
   public void Tick(long tick){
-   foreach(var id in _depletedUntil.Where(x=>x.Value<=tick).Select(x=>x.Key).ToArray())_depletedUntil.Remove(id);
+   foreach(var id in _depletedUntil.Where(x=>x.Value<=tick).Select(x=>x.Key).ToArray())
+   {
+    _depletedUntil.Remove(id);
+    BroadcastResourceState(id,false);
+   }
    foreach(var pair in _sessions.ToArray()){
     var s=pair.Value;var target=FindAsset(s.InstanceId);
     if(target==null||Math.Abs(s.Player.X-target.Value.WorldX)>1.5||Math.Abs(s.Player.Z-target.Value.WorldZ)>1.5)continue;
@@ -57,7 +61,7 @@ namespace SessionScape.Server.Simulation.Gathering {
     Send(s.Player,MessageType.InventorySnapshot,new InventorySnapshot{Slots=account.Inventory.Slots});
     Send(s.Player,MessageType.SkillSnapshot,new SkillSnapshot{Skills=account.Skills});
     ItemCatalog.TryGet(s.Definition.ProductItemId,out var item);Notify(s.Player,$"You get some {item?.Name.ToLowerInvariant()??"resources"}.");
-    if(s.Definition.Skill!=SkillType.Fishing&&_random.NextDouble()<.12){_depletedUntil[s.InstanceId]=tick+s.Definition.RespawnTicks;_sessions.Remove(pair.Key);Notify(s.Player,"The resource is depleted.");}
+    if(s.Definition.Skill!=SkillType.Fishing&&_random.NextDouble()<.12){_depletedUntil[s.InstanceId]=tick+s.Definition.RespawnTicks;_sessions.Remove(pair.Key);BroadcastResourceState(s.InstanceId,true);Notify(s.Player,"The resource is depleted.");}
    }
   }
   private static bool HasTool(InventoryData inventory,GatheringDefinition def){
@@ -68,6 +72,17 @@ namespace SessionScape.Server.Simulation.Gathering {
   private (AssetInstanceData Asset,int WorldX,int WorldZ)? FindAsset(int id){
    foreach(var c in _map.GetAllChunks())if(c.TryGetAsset(id,out var a))return(a,c.LocalX*WorldConstants.ChunkSize+(int)MathF.Floor(a.X),c.LocalZ*WorldConstants.ChunkSize+(int)MathF.Floor(a.Z));
    return null;
+  }
+  public void SendCurrentStates(PlayerState player)
+  {
+   foreach(var id in _depletedUntil.Keys)
+    Send(player,MessageType.ResourceNodeStateUpdate,new ResourceNodeStateUpdate{InstanceId=id,IsDepleted=true});
+  }
+  private void BroadcastResourceState(int instanceId,bool depleted)
+  {
+   var update=new ResourceNodeStateUpdate{InstanceId=instanceId,IsDepleted=depleted};
+   foreach(var connected in _world.Players.Values)
+    MessageFramer.WriteMessage(connected.Stream,MessageEnvelope.Create(MessageType.ResourceNodeStateUpdate,0,0,update));
   }
   private void Notify(PlayerState p,string msg)=>Send(p,MessageType.GatheringUpdate,new GatheringUpdate{Message=msg,IsGathering=true});
   private void Send<T>(PlayerState p,MessageType type,T data){if(_world.Players.TryGetValue(p.Id,out var connected))MessageFramer.WriteMessage(connected.Stream,MessageEnvelope.Create(type,0,0,data));}
