@@ -42,6 +42,11 @@ namespace SessionScape.Client.Assets.Scripts.World
 
         public void RebuildMesh()
         {
+            if (Data?.Vertexmap == null || Data.Vertexmap.Length == 0)
+            {
+                return;
+            }
+
             if (mesh != null)
             {
                 ChunkMeshGenerator.DestroyMesh(ref mesh);

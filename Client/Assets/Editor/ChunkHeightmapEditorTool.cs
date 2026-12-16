@@ -149,6 +149,8 @@ namespace SessionScape.Client.Assets.Editor
                 }
                 if (GUILayout.Button("Reset"))
                 {
+                    Undo.RecordObject(chunk, "Reset Heights");
+
                     for (int i = 0; i < chunk.Data.Vertexmap.Length; i++)
                     {
                         VertexData vertex = chunk.Data.Vertexmap[i];
@@ -174,17 +176,11 @@ namespace SessionScape.Client.Assets.Editor
 
             EditorGUI.BeginChangeCheck();
 
-            string input = EditorGUILayout.TextField("Selected Height", avg.ToString());
+            // Delayed: applies on Enter, so "-" or "1." can be typed.
+            float height = EditorGUILayout.DelayedFloatField("Selected Height", avg);
 
             if (EditorGUI.EndChangeCheck())
-            {
-                input = input.Trim();
-
-                if (float.TryParse(input, out float parsedValue))
-                {
-                    SetSelectedHeight(parsedValue);
-                }
-            }
+                SetSelectedHeight(height);
 
             if (GUILayout.Button("Deselect All"))
             {

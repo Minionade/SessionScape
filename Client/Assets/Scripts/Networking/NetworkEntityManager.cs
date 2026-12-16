@@ -76,7 +76,7 @@ public class NetworkEntityManager
 
     public void RemoveEntity(string entityId)
     {
-        if (!_networkEntities.TryGetValue(entityId, out var networkEntity))
+        if (_networkEntities.TryGetValue(entityId, out var networkEntity))
         {
             GameObject.Destroy(networkEntity.gameObject);
             _networkEntities.Remove(entityId);

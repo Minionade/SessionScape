@@ -51,6 +51,22 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         private GUIStyle _idleButtonStyle;
         private GUIStyle _runningButtonStyle;
 
+        // One definition of where the UI is, used for both drawing and click blocking.
+        private static Rect RunButtonRect => new Rect(Screen.width - 70f - 15f, 15f, 70f, 70f);
+        private static Rect ChatBoxRect => new Rect(15f, Screen.height - 200f - 15f, 300f, 200f);
+
+        public static bool IsPointerOverUI()
+        {
+            if (Mouse.current == null)
+                return false;
+
+            // The mouse is measured from the bottom of the screen, IMGUI from the top.
+            Vector2 mouse = Mouse.current.position.ReadValue();
+            mouse.y = Screen.height - mouse.y;
+
+            return RunButtonRect.Contains(mouse) || ChatBoxRect.Contains(mouse);
+        }
+
         void Start()
         {
             BuildRegistry();
@@ -79,7 +95,7 @@ namespace SessionScape.Client.Assets.Scripts.Networking
 
             _entityManager.ProcessQueuedActions();
 
-            if (Mouse.current.leftButton.wasPressedThisFrame)
+            if (Mouse.current.leftButton.wasPressedThisFrame && !IsPointerOverUI())
             {
                 Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.value);
                 if (Physics.Raycast(ray, out var hit, float.MaxValue))
@@ -251,16 +267,23 @@ namespace SessionScape.Client.Assets.Scripts.Networking
 
         void ReceiveLoop()
         {
-            while (true)
+            try
             {
-                MessageEnvelope envelope = MessageFramer.ReadMessage(_stream);
-                if (envelope == null)
-                    break;
-
-                if (!_registry.TryHandle(envelope))
+                while (true)
                 {
-                    Debug.LogWarning($"No client handler registered for message type: {envelope.Type}");
+                    MessageEnvelope envelope = MessageFramer.ReadMessage(_stream);
+                    if (envelope == null)
+                        break;
+
+                    if (!_registry.TryHandle(envelope))
+                    {
+                        Debug.LogWarning($"No client handler registered for message type: {envelope.Type}");
+                    }
                 }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Disconnected from server: " + ex.Message);
             }
         }
 
@@ -295,14 +318,7 @@ namespace SessionScape.Client.Assets.Scripts.Networking
                 _runningButtonStyle.active.background = barelyVisibleTex;
             }
 
-            float buttonSize = 70f;
-            float padding = 15f;
-
-            Rect runButtonRect = new Rect(
-                Screen.width - buttonSize - padding,
-                padding,
-                buttonSize,
-                buttonSize);
+            Rect runButtonRect = RunButtonRect;
 
             float energyT = Mathf.Clamp01(_runEnergy / 100f);
 
@@ -330,14 +346,11 @@ namespace SessionScape.Client.Assets.Scripts.Networking
                 SendRunRequest(!_isRunning);
             }
 
-            float boxWidth = 300f;
-            float boxHeight = 200f;
-
-            GUILayout.BeginArea(new Rect(padding, Screen.height - boxHeight - padding, boxWidth, boxHeight), GUI.skin.box);
+            GUILayout.BeginArea(ChatBoxRect, GUI.skin.box);
 
             GUILayout.Label("Chat");
 
-            _scrollPos = GUILayout.BeginScrollView(_scrollPos, GUILayout.Height(boxHeight - 60f));
+            _scrollPos = GUILayout.BeginScrollView(_scrollPos, GUILayout.Height(ChatBoxRect.height - 60f));
             foreach (var line in _chatLog)
             {
                 GUILayout.Label(line);

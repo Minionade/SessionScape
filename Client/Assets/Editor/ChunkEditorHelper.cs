@@ -51,7 +51,8 @@ namespace SessionScape.Client.Assets.Editor
                 }
             }
 
-            return (closestDistance < 2f) ? closestPoint : Vector3.zero;
+            // Zero is a real vertex, so "nothing hit" has to be somewhere off the chunk.
+            return (closestDistance < 2f) ? closestPoint : new Vector3(-1e7f, 0f, -1e7f);
         }
 
         public static bool IsVertexVisible(Vector3 worldPosition, Camera camera)
@@ -59,8 +60,8 @@ namespace SessionScape.Client.Assets.Editor
             Vector3 screenPosition = camera.WorldToScreenPoint(worldPosition);
 
             return screenPosition.z > 0 &&
-                screenPosition.y > -50 && screenPosition.y < camera.pixelWidth + 50 &&
-                screenPosition.z > -50 && screenPosition.y < camera.pixelHeight + 50;
+                screenPosition.x > -50 && screenPosition.x < camera.pixelWidth + 50 &&
+                screenPosition.y > -50 && screenPosition.y < camera.pixelHeight + 50;
         }
     }
 }

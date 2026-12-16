@@ -75,11 +75,17 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
 */.obj
-*.meta
-*.bin
+# Keep Unity .meta files and map .bin files tracked.
+[Bb]in/
+[Oo]bj/
+[Tt]emp/
+[Uu]ser[Ss]ettings/
+Server/Data/
+*.acct
+!Server/*.csproj
 *.manifest
 *.dll
-*.acct
 /Client/Library/
-/Client/Temp
+*.meta
+*.props
 /Client/Temp

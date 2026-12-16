@@ -20,6 +20,19 @@ namespace SessionScape.Server.Simulation
                 return false;
             }
 
+            // The name becomes a file name, so only allow safe characters.
+            if (!request.PlayerName.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or ' '))
+            {
+                rejectReason = "Player name may only contain letters, numbers, spaces, '_' and '-'.";
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(request.Password) || request.Password.Length > 128)
+            {
+                rejectReason = "Password must be 1-128 characters.";
+                return false;
+            }
+
             rejectReason = string.Empty;
             return true;
         }

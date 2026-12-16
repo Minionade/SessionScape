@@ -71,41 +71,27 @@ namespace SessionScape.Server.Simulation.World
 
         private bool CanMoveBetween(Tile from, Tile to, int offsetX, int offsetZ)
         {
+            if (offsetX == 0 || offsetZ == 0)
+                return CanStep(from, to, offsetX, offsetZ);
+
+            // A diagonal is only open if both L-shaped routes around the corner are.
+            return TryGetNeighbor(from, offsetX, 0, out Tile horizontal) &&
+                   TryGetNeighbor(from, 0, offsetZ, out Tile vertical) &&
+                   CanStep(from, horizontal, offsetX, 0) &&
+                   CanStep(horizontal, to, 0, offsetZ) &&
+                   CanStep(from, vertical, 0, offsetZ) &&
+                   CanStep(vertical, to, offsetX, 0);
+        }
+
+        private static bool CanStep(Tile from, Tile to, int offsetX, int offsetZ)
+        {
             if (!from.Walkable || !to.Walkable)
                 return false;
 
-            if (Math.Abs(offsetX) + (Math.Abs(offsetZ)) == 1)
-            {
-                TileConnections direction = TileCoordinateMath.GetDirection(offsetX, offsetZ);
-                TileConnections opposite = TileCoordinateMath.GetOpposite(direction);
+            TileConnections direction = TileCoordinateMath.GetDirection(offsetX, offsetZ);
 
-                return from.Connections.HasFlag(direction) && to.Connections.HasFlag(opposite);
-            }
-
-            return CanMoveDiagonally(from, to, offsetX, offsetZ);
-        }
-
-        private bool CanMoveDiagonally(Tile from, Tile to, int offsetX, int offsetZ)
-        {
-            TileConnections horizontal = offsetX > 0 ? TileConnections.east : TileConnections.west;
-            TileConnections vertical = offsetZ > 0 ? TileConnections.north : TileConnections.south;
-
-            if (!from.Connections.HasFlag(horizontal))
-                return false;
-            if (!to.Connections.HasFlag(TileCoordinateMath.GetOpposite(horizontal)))
-                return false;
-
-            if (!from.Connections.HasFlag(vertical))
-                return false;
-            if (!to.Connections.HasFlag(TileCoordinateMath.GetOpposite(vertical)))
-                return false;
-
-            if (!TryGetNeighbor(from, offsetX, 0, out Tile horizontalTile))
-                return false;
-            if (!TryGetNeighbor(from, 0, offsetZ, out Tile verticalTile))
-                return false;
-
-            return horizontalTile.Walkable && verticalTile.Walkable;
+            return from.Connections.HasFlag(direction) &&
+                   to.Connections.HasFlag(TileCoordinateMath.GetOpposite(direction));
         }
 
         public bool TryGetChunkFromLocal(int chunkX, int chunkZ, out Chunk chunk)
@@ -136,35 +122,6 @@ namespace SessionScape.Server.Simulation.World
             return tile != null;
         }
 
-        public Tile GetClosestValidTile(Tile targetTile, int anchorX, int anchorZ)
-        {
-            if (targetTile == null)
-                return null;
-
-            if (targetTile.Walkable)
-                return targetTile;
-
-            List<Tile> neighbors = GetTileNeighbors(targetTile, onlyValidTiles: true);
-
-            if (neighbors.Count > 0)
-            {
-                Tile finalTile = null;
-                double distance = GetSquareDistance(targetTile.LocalX, targetTile.LocalZ, anchorX, anchorZ);
-                foreach (Tile neighborTile in neighbors)
-                {
-                    double neighborDistance = GetSquareDistance(neighborTile.LocalX, neighborTile.LocalZ, anchorX, anchorZ);
-
-                    if (finalTile == null || neighborDistance < distance)
-                        finalTile = neighborTile;
-                }
-
-                if (finalTile != null)
-                    return finalTile;
-            }
-
-            return SearchForClosestValidTile(targetTile);
-        }
-
         public List<Tile> GetTileNeighbors(Tile targetTile, bool onlyValidTiles = false)
         {
             List<Tile> neighbors = new();
@@ -187,53 +144,6 @@ namespace SessionScape.Server.Simulation.World
             }
 
             return neighbors;
-        }
-
-
-        private Tile SearchForClosestValidTile(Tile targetTile)
-        {
-            const int MAX_SEARCH_INTERVAL = 64;
-
-            Queue<(Tile tile, int distance)> openSet = new();
-            HashSet<Tile> closedSet = new();
-
-            openSet.Enqueue((targetTile, 0));
-            closedSet.Add(targetTile);
-
-            while (openSet.Count > 0)
-            {
-                var (currentTile, distance) = openSet.Dequeue();
-
-                if (distance >= MAX_SEARCH_INTERVAL)
-                    continue;
-
-                List<Tile> neighbors = GetTileNeighbors(currentTile);
-
-                if (neighbors == null || neighbors.Count == 0)
-                    continue;
-
-                foreach (Tile neighborTile in neighbors)
-                {
-                    if (neighborTile == null || closedSet.Contains(neighborTile))
-                        continue;
-
-                    closedSet.Add(neighborTile);
-
-                    if (neighborTile.Walkable)
-                        return neighborTile;
-
-                    openSet.Enqueue((neighborTile, distance + 1));
-                }
-            }
-
-            return null;
-        }
-
-        private double GetSquareDistance(int startX, int startZ, int endX, int endZ)
-        {
-            double distanceX = (startX - endX);
-            double distanceZ = (startZ - endZ);
-            return Math.Sqrt((distanceX * distanceX) + (distanceZ * distanceZ));
         }
     }
 }

@@ -85,6 +85,14 @@ namespace SessionScape.Client.Assets.Editor
             if (chunk.Data == null)
                 return;
 
+            // Selecting another chunk must not keep the previous chunk's preview.
+            if (chunkCollider != null && chunkCollider.gameObject != chunk.gameObject)
+            {
+                chunkCollider = null;
+                connectionMeshDirty = true;
+                hasCachedHoverTarget = false;
+            }
+
             if (chunkCollider == null)
                 chunk.TryGetComponent(out chunkCollider);
 
@@ -103,10 +111,19 @@ namespace SessionScape.Client.Assets.Editor
 
             hasCachedHoverTarget = false;
             connectionMeshDirty = true;
+            Undo.undoRedoPerformed += MarkDirty;
+        }
+
+        private void MarkDirty()
+        {
+            connectionMeshDirty = true;
+            SceneView.RepaintAll();
         }
 
         public override void OnWillBeDeactivated()
         {
+            Undo.undoRedoPerformed -= MarkDirty;
+
             isPainting = false;
             isMarqueeSelecting = false;
 
@@ -579,8 +596,8 @@ namespace SessionScape.Client.Assets.Editor
             if (!chunkCollider.Raycast(ray, out RaycastHit hit, Mathf.Infinity))
                 return false;
 
-            int worldX = Mathf.FloorToInt(hit.point.x + 0.5f);
-            int worldZ = Mathf.FloorToInt(hit.point.z + 0.5f);
+            int worldX = Mathf.FloorToInt(hit.point.x);
+            int worldZ = Mathf.FloorToInt(hit.point.z);
 
             TileCoordinateMath.WorldToLocalTile(worldX, worldZ, out int localX, out int localZ);
 

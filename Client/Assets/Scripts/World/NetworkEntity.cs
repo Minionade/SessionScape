@@ -28,6 +28,13 @@ public class NetworkEntity : MonoBehaviour
 
         Vector3 target = visualPath.Peek();
 
+        // A diagonal step takes the server one tick, same as a straight one.
+        float dx = Mathf.Abs(target.x - visualPosition.x);
+        float dz = Mathf.Abs(target.z - visualPosition.z);
+        float longestAxis = Mathf.Max(dx, dz);
+        if (longestAxis > 0.001f)
+            currentSpeed *= Mathf.Sqrt(dx * dx + dz * dz) / longestAxis;
+
         visualPosition = Vector3.MoveTowards(
             visualPosition,
             target,
@@ -43,7 +50,16 @@ public class NetworkEntity : MonoBehaviour
 
     public void SetPath(Waypoint[] path)
     {
+        // The new path starts where the server is. If the model is still behind that,
+        // finish the old steps up to it first so it does not cut through walls.
+        var catchUp = new List<Vector3>(visualPath);
+        int serverIndex = catchUp.FindIndex(p =>
+            Mathf.Approximately(p.x, networkPosition.x) && Mathf.Approximately(p.z, networkPosition.z));
+
         visualPath.Clear();
+
+        for (int i = 0; i <= serverIndex; i++)
+            visualPath.Enqueue(catchUp[i]);
 
         foreach (Waypoint waypoint in path)
         {

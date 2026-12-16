@@ -34,6 +34,8 @@ namespace SessionScape.Client.Assets.Editor
             if (chunk.Data == null)
                 return;
 
+            HandleUtility.AddDefaultControl(GUIUtility.GetControlID(FocusType.Passive));
+
             RenderPreviewHandles();
             RenderBrush();
             HandleInput();
@@ -43,6 +45,18 @@ namespace SessionScape.Client.Assets.Editor
         public override void OnActivated()
         {
             isPainting = false;
+            Undo.undoRedoPerformed += OnUndoRedo;
+        }
+
+        public override void OnWillBeDeactivated()
+        {
+            Undo.undoRedoPerformed -= OnUndoRedo;
+        }
+
+        private void OnUndoRedo()
+        {
+            if (chunk != null && chunk.Data != null)
+                RebuildMesh();
         }
 
         private void RenderPreviewHandles()
@@ -104,6 +118,8 @@ namespace SessionScape.Client.Assets.Editor
 
             if (GUILayout.Button("Fill Chunk"))
             {
+                Undo.RecordObject(chunk, "Fill Chunk Color");
+
                 for (int i = 0; i < chunk.Data.Vertexmap.Length; i++)
                 {
                     SetSingleColor(i, brushColor);
@@ -164,6 +180,10 @@ namespace SessionScape.Client.Assets.Editor
             Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
             List<(int x, int z)> targetVertices = new();
 
+            // Paint around the point on the surface, so hills do not let paint through.
+            if (!chunk.MeshCollider.Raycast(ray, out RaycastHit hit, Mathf.Infinity))
+                return;
+
             // Vertex tool, use <= not <.
             for (int x = 0; x <= WorldConstants.ChunkSize; x++)
             {
@@ -171,11 +191,7 @@ namespace SessionScape.Client.Assets.Editor
                 {
                     Vector3 vertexPosition = ChunkMathHelper.LocalVertexToWorldPosition(chunk.Data, x, z);
 
-                    float intersect = Vector3.Dot(vertexPosition - ray.origin, ray.direction);
-                    intersect = Mathf.Max(0, intersect);
-
-                    Vector3 rayPoint = ray.origin + ray.direction * intersect;
-                    float distance = Vector3.Distance(vertexPosition, rayPoint);
+                    float distance = Vector3.Distance(vertexPosition, hit.point);
 
                     if (distance < brushSize)
                         targetVertices.Add((x, z));

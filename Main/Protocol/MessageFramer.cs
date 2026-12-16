@@ -6,14 +6,20 @@ namespace SessionScape.Main.Protocol
 {
     public static class MessageFramer
     {
+        private const int MaxMessageBytes = 8 * 1024 * 1024;
+
         public static void WriteMessage(NetworkStream stream, MessageEnvelope envelope)
         {
             string json = envelope.ToJson();
             byte[] payload = Encoding.UTF8.GetBytes(json);
             byte[] lengthPrefix = BitConverter.GetBytes(payload.Length);
 
-            stream.Write(lengthPrefix, 0, 4);
-            stream.Write(payload, 0, payload.Length);
+            // Several threads write to the same stream; keep each frame whole.
+            lock (stream)
+            {
+                stream.Write(lengthPrefix, 0, 4);
+                stream.Write(payload, 0, payload.Length);
+            }
         }
 
         public static MessageEnvelope ReadMessage(NetworkStream stream)
@@ -23,6 +29,9 @@ namespace SessionScape.Main.Protocol
                 return null;
 
             int length = BitConverter.ToInt32(lengthBuffer, 0);
+
+            if (length <= 0 || length > MaxMessageBytes)
+                throw new System.IO.InvalidDataException($"Invalid message length: {length}");
 
             byte[] payload = ReadExact(stream, length);
             if (payload == null)

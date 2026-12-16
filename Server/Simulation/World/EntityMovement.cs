@@ -113,7 +113,7 @@ namespace SessionScape.Server.Simulation.World
         private void ConsumeRunEnergy()
         {
             int agility = 1; // add skills!
-            double unitsLost = 60 * (1 - (agility / 300)) * 0.01;
+            double unitsLost = 60 * (1 - (agility / 300.0)) * 0.01;
             Console.WriteLine("[EntityMovement] Run Energy Lost: " + unitsLost);
 
             if (unitsLost <= 0)
@@ -134,7 +134,7 @@ namespace SessionScape.Server.Simulation.World
 
             int agility = 1; // add skills!
 
-            double restoreAmount = ((agility / 10) + 15) * agility * 0.01;
+            double restoreAmount = ((agility / 10.0) + 15) * agility * 0.01;
             Console.WriteLine("[EntityMovement] Run Energy Restored: " + restoreAmount);
 
             if (restoreAmount <= 0)

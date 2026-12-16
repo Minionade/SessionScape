@@ -50,13 +50,8 @@ namespace SessionScape.Server.Simulation.World
             }
         }
 
-        // MessageFramer.WriteMessage is a synchronous, blocking
-        // socket write with no timeout. TickLoop runs every handler and
-        // every broadcast sequentially on one thread -- so if any single
-        // client's socket stalls (full receive buffer, dead connection,
-        // slow/buggy client), this write never returns, and it freezes the
-        // ENTIRE server for EVERY player, forever, with no exception and no
-        // log.
+        // Blocking write on the caller's thread. A stalled client can hold up the tick
+        // until the stream's WriteTimeout expires.
         private void TrySend(ConnectedPlayer connectedPlayer, MessageEnvelope envelope)
         {
             try
@@ -67,6 +62,7 @@ namespace SessionScape.Server.Simulation.World
             {
                 Console.WriteLine($"[WorldState] Send to player {connectedPlayer.State.Id} failed, dropping connection: {ex.Message}");
                 RemovePlayer(connectedPlayer.State.Id);
+                connectedPlayer.Stream.Close(); // ends the read loop so the player is saved
             }
         }
     }

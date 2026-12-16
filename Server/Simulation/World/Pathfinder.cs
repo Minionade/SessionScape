@@ -6,6 +6,9 @@ namespace SessionScape.Server.Simulation.World
 {
     public class Pathfinder
     {
+        // Caps the work one unreachable click can cost.
+        private const int MaxExploredTiles = 16_384;
+
         private readonly WorldMap _worldMap;
         private readonly PathRequestQueue _queue;
 
@@ -36,19 +39,17 @@ namespace SessionScape.Server.Simulation.World
             startTile.Parent = startTile;
             startTile.EnterDirection = (0, 0);
 
-            List<Tile> neighbors = _worldMap.GetTileNeighbors(endTile, onlyValidTiles: true);
-            if (!endTile.Walkable || neighbors.Count == 0)
-            {
-                endTile = _worldMap.GetClosestValidTile(endTile, startPosition.x, startPosition.z);
-            }
-
             Heap<Tile> openSet = new(WorldConstants.ChunkSize * WorldConstants.ChunkSize);
             HashSet<Tile> closedSet = [];
             HashSet<Tile> touchedTiles = new() { startTile };
 
             openSet.Add(startTile);
 
-            while (openSet.Count > 0)
+            // Where to walk if the target itself cannot be reached.
+            Tile closestTile = startTile;
+            int closestDistance = GetDistance(startTile, endTile);
+
+            while (openSet.Count > 0 && closedSet.Count < MaxExploredTiles)
             {
                 Tile currentTile = openSet.RemoveFirst();
 
@@ -56,11 +57,19 @@ namespace SessionScape.Server.Simulation.World
 
                 if (currentTile == endTile)
                 {
-                    pathSuccess = true;
+                    closestTile = currentTile;
                     break;
                 }
 
-                neighbors = _worldMap.GetTileNeighbors(currentTile, onlyValidTiles: true);
+                int distanceToTarget = GetDistance(currentTile, endTile);
+                if (distanceToTarget < closestDistance ||
+                    (distanceToTarget == closestDistance && currentTile.GCost < closestTile.GCost))
+                {
+                    closestTile = currentTile;
+                    closestDistance = distanceToTarget;
+                }
+
+                List<Tile> neighbors = _worldMap.GetTileNeighbors(currentTile, onlyValidTiles: true);
 
                 foreach (Tile neighbor in neighbors)
                 {
@@ -104,9 +113,10 @@ namespace SessionScape.Server.Simulation.World
                 }
             }
 
-            if (pathSuccess)
+            if (closestTile != startTile)
             {
-                waypoints = RetracePath(startTile, endTile);
+                pathSuccess = true;
+                waypoints = RetracePath(startTile, closestTile);
             }
 
             _queue.FinishedProcessingPath(waypoints, pathSuccess);

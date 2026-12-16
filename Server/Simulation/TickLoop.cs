@@ -13,7 +13,7 @@ namespace SessionScape.Server.Simulation
     {
         private const int TICK_INTERVAL_MS = 600;
 
-        public static System.Action<long> OnTick;
+        public static event System.Action<long> OnTick;
 
         private readonly ConcurrentQueue<PendingAction> _queue = new();
         private readonly MessageHandlerRegistry _registry;
@@ -45,7 +45,14 @@ namespace SessionScape.Server.Simulation
         {
             _currentTick++;
 
-            OnTick?.Invoke(_currentTick);
+            try
+            {
+                OnTick?.Invoke(_currentTick);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Tick {_currentTick}] Tick system threw: {ex}");
+            }
 
             var actionsThisTick = new List<PendingAction>();
 

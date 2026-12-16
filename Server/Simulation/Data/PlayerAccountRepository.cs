@@ -19,6 +19,8 @@ namespace SessionScape.Server.Simulation
 
         private string GetPath(string name) => Path.Combine(_accountsDirectory, $"{name.ToLowerInvariant()}.acct");
 
+        public bool Exists(string name) => File.Exists(GetPath(name));
+
         public bool TryLoad(string name, out PlayerAccount account)
         {
             account = null;
@@ -48,7 +50,9 @@ namespace SessionScape.Server.Simulation
 
             string path = GetPath(account.Name);
 
-            File.WriteAllBytes(path, data);
+            // Write then swap, so a crash mid-save cannot corrupt the account.
+            File.WriteAllBytes(path + ".tmp", data);
+            File.Move(path + ".tmp", path, overwrite: true);
         }
 
         public PlayerAccount CreateAccount(string name, string password)
@@ -65,7 +69,8 @@ namespace SessionScape.Server.Simulation
 
                 X = 0,
                 Y = 0f,
-                Z = 0
+                Z = 0,
+                RunEnergy = 100
             };
 
             Save(account);

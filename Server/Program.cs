@@ -7,14 +7,21 @@ using SessionScape.Server.Simulation.Handlers;
 using SessionScape.Server.Simulation.Handlers.Interaction;
 using SessionScape.Server.Simulation.Handlers.Interactions;
 using SessionScape.Server.Simulation.World;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 
-var playerAccountRepository = new PlayerAccountRepository("E:\\Game Projects\\SessionScape\\Server\\Data\\Accounts");
+// Usage: Server [mapDirectory] [accountsDirectory]
+var root = FindRepositoryRoot();
+var mapDirectory = args.Length > 0 ? args[0] : Path.Combine(root, "Client", "Assets", "Maps", "DefaultMap");
+var accountsDirectory = args.Length > 1 ? args[1] : Path.Combine(root, "Server", "Data", "Accounts");
+
+var playerAccountRepository = new PlayerAccountRepository(accountsDirectory);
+var onlineNames = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
 var world = new WorldState();
 var worldMap = new WorldMap();
-var mapLoader = new MapLoader("E:\\Game Projects\\SessionScape\\Client\\Assets\\Maps\\DefaultMap");
+var mapLoader = new MapLoader(mapDirectory);
 mapLoader.LoadMap(worldMap);
 var chunkStreamer = new ChunkStreamer(worldMap);
 
@@ -32,6 +39,12 @@ for (int i = 0; i < 101; i++)
 }
 
 mobSpawner.SpawnAll();
+
+foreach (Entity mob in world.Entities.Values)
+{
+    if (worldMap.TryGetTile(mob.X, mob.Z, out Tile mobTile))
+        mob.Y = mobTile.WorldY;
+}
 
 var mobAiSystem = new MobAiSystem(world, pathRequestQueue);
 
@@ -60,53 +73,56 @@ while (true)
 
 void HandleClient(TcpClient client)
 {
-    using NetworkStream stream = client.GetStream();
-
-    stream.WriteTimeout = 5000;
-
-    var player = PerformLoginHandshake(stream);
-    if (player == null)
-    {
-        client.Close();
-        return;
-    }
-
-    var connectedPlayer = new ConnectedPlayer(player, stream);
-
-    if (!chunkStreamer.PerformLoginSync(connectedPlayer))
-    {
-        client.Close();
-        return;
-    }
-
-    var existingSnapshots = world.Entities.Values
-        .Select(EntitySnapshotHelper.AsSnapshot)
-        .ToList();
-
-    world.AddPlayer(connectedPlayer);
-
-    var snapshotEnvelope = MessageEnvelope.Create(MessageType.EntitySnapshotList, 0, 0,
-        new EntitySnapshotList { Entities = existingSnapshots });
-    MessageFramer.WriteMessage(stream, snapshotEnvelope);
-
-    if (worldMap.TryGetTile(player.X, player.Z, out Tile playerTile))
-    {
-        player.Y = playerTile.WorldY;
-    }
-    else
-    {
-        worldMap.TryGetTile(0, 0, out playerTile);
-        player.X = playerTile.WorldX;
-        player.Y = playerTile.WorldY;
-        player.Z = playerTile.WorldZ;
-    }
-
-    var joinUpdate = MessageEnvelope.Create(MessageType.EntityUpdate, 0, 0,
-        new EntityUpdate { Entity = EntitySnapshotHelper.AsSnapshot(player) });
-    world.BroadcastToAll(joinUpdate);
+    PlayerState player = null;
+    bool joined = false;
 
     try
     {
+        using NetworkStream stream = client.GetStream();
+
+        stream.WriteTimeout = 5000;
+        stream.ReadTimeout = 15000; // login and map sync must not hang forever
+
+        player = PerformLoginHandshake(stream);
+        if (player == null)
+            return;
+
+        var connectedPlayer = new ConnectedPlayer(player, stream);
+
+        if (!chunkStreamer.PerformLoginSync(connectedPlayer))
+            return;
+
+        stream.ReadTimeout = Timeout.Infinite;
+
+        if (!worldMap.TryGetTile(player.X, player.Z, out Tile playerTile))
+        {
+            if (!worldMap.TryGetTile(0, 0, out playerTile))
+                throw new InvalidDataException("Map has no tile at (0, 0) to spawn on.");
+
+            player.X = playerTile.WorldX;
+            player.Z = playerTile.WorldZ;
+        }
+
+        player.Y = playerTile.WorldY;
+
+        var existingSnapshots = world.Entities.Values
+            .Select(EntitySnapshotHelper.AsSnapshot)
+            .ToList();
+
+        MessageFramer.WriteMessage(stream, MessageEnvelope.Create(MessageType.EntitySnapshotList, 0, 0,
+            new EntitySnapshotList { Entities = existingSnapshots }));
+
+        world.AddPlayer(connectedPlayer);
+        joined = true;
+        TickLoop.OnTick += player.Movement.RestoreRunEnergy;
+
+        world.BroadcastToAll(MessageEnvelope.Create(MessageType.EntityUpdate, 0, 0,
+            new EntityUpdate { Entity = EntitySnapshotHelper.AsSnapshot(player) }));
+
+        // The client only hears about energy when it changes, so send the starting value.
+        MessageFramer.WriteMessage(stream, MessageEnvelope.Create(MessageType.RunEnergyUpdate, 0, 0,
+            new RunEnergyUpdate { RunEnergy = player.Movement.RunEnergy }));
+
         while (true)
         {
             MessageEnvelope envelope = MessageFramer.ReadMessage(stream);
@@ -118,29 +134,54 @@ void HandleClient(TcpClient client)
     }
     catch (Exception ex)
     {
-        Console.WriteLine("Client error:" + ex.Message);
+        Console.WriteLine("Client error: " + ex.Message);
     }
     finally
     {
-        TickLoop.OnTick -= player.Movement.RestoreRunEnergy;
+        if (joined)
+            RemoveFromWorld(player);
 
-        player.Account.X = player.X;
-        player.Account.Y = player.Y;
-        player.Account.Z = player.Z;
-        player.Account.RunEnergy = player.Movement.RunEnergy;
-
-        playerAccountRepository.Save(player.Account);
-
-        world.RemovePlayer(player.Id);
-
-        var removedUpdate = MessageEnvelope.Create(MessageType.EntityRemoved, 0, 0,
-            new EntityRemoved { EntityId = player.Id.ToString() });
-
-        world.BroadcastToAll(removedUpdate);
+        if (player != null)
+            onlineNames.TryRemove(player.Name, out _);
 
         client.Close();
         Console.WriteLine("Client disconnected.");
     }
+}
+
+void RemoveFromWorld(PlayerState player)
+{
+    TickLoop.OnTick -= player.Movement.RestoreRunEnergy;
+
+    player.Account.X = player.X;
+    player.Account.Y = player.Y;
+    player.Account.Z = player.Z;
+    player.Account.RunEnergy = player.Movement.RunEnergy;
+
+    try
+    {
+        playerAccountRepository.Save(player.Account);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Failed to save {player.Name}: {ex.Message}");
+    }
+
+    world.RemovePlayer(player.Id);
+
+    world.BroadcastToAll(MessageEnvelope.Create(MessageType.EntityRemoved, 0, 0,
+        new EntityRemoved { EntityId = player.Id.ToString() }));
+}
+
+static string FindRepositoryRoot()
+{
+    for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+    {
+        if (Directory.Exists(Path.Combine(dir.FullName, "Client", "Assets")))
+            return dir.FullName;
+    }
+
+    return Directory.GetCurrentDirectory();
 }
 
 PlayerState PerformLoginHandshake(NetworkStream stream)
@@ -154,42 +195,59 @@ PlayerState PerformLoginHandshake(NetworkStream stream)
 
     var request = envelope.GetData<LoginRequest>();
 
-    if (!playerAccountRepository.TryLoad(request.PlayerName, out PlayerAccount account))
+    PlayerState Reject(string reason)
     {
-        account = playerAccountRepository.CreateAccount(request.PlayerName, request.Password);
-
-        //Console.WriteLine($"Login rejected: Password or Username is invalid.");
-        //var rejection = MessageEnvelope.Create(MessageType.LoginResponse, envelope.Sequence, 0,
-        //    new LoginResponse { Accepted = false, RejectReason = $"Login rejected: Password or Username is invalid." });
-    }
-
-    if (!playerAccountRepository.VerifyPassword(account, request.Password))
-    {
-        Console.WriteLine($"Login rejected: Password or username is invalid.");
-        var rejection = MessageEnvelope.Create(MessageType.LoginResponse, envelope.Sequence, 0,
-            new LoginResponse { Accepted = false, RejectReason = $"Login rejected: Password or Username is invalid." });
-
+        Console.WriteLine($"Login rejected: {reason}");
+        MessageFramer.WriteMessage(stream, MessageEnvelope.Create(MessageType.LoginResponse, envelope.Sequence, 0,
+            new LoginResponse { Accepted = false, RejectReason = reason }));
         return null;
     }
 
-    var player = new PlayerState
+    if (!SaveDataValidator.TryValidate(request, out string rejectReason))
+        return Reject(rejectReason);
+
+    // One session per account, otherwise the last one to disconnect overwrites the other's save.
+    if (!onlineNames.TryAdd(request.PlayerName, true))
+        return Reject("That account is already logged in.");
+
+    bool accepted = false;
+    try
     {
-        Name = request.PlayerName,
-        X = account.X,
-        Y = account.Y,
-        Z = account.Z,
-        Account = account
-    };
+        PlayerAccount account;
+
+        if (!playerAccountRepository.Exists(request.PlayerName))
+            account = playerAccountRepository.CreateAccount(request.PlayerName, request.Password);
+        else if (!playerAccountRepository.TryLoad(request.PlayerName, out account))
+            return Reject("Account file could not be read.");
+
+        if (!playerAccountRepository.VerifyPassword(account, request.Password))
+            return Reject("Password or username is invalid.");
+
+        var player = new PlayerState
+        {
+            Name = request.PlayerName,
+            X = account.X,
+            Y = account.Y,
+            Z = account.Z,
+            Account = account
+        };
 
 
-    var accepted = MessageEnvelope.Create(MessageType.LoginResponse, envelope.Sequence, 0,
-        new LoginResponse { Accepted = true, PlayerId = player.Id.ToString() });
+        var response = MessageEnvelope.Create(MessageType.LoginResponse, envelope.Sequence, 0,
+            new LoginResponse { Accepted = true, PlayerId = player.Id.ToString() });
 
-    MessageFramer.WriteMessage(stream, accepted);
+        MessageFramer.WriteMessage(stream, response);
+        accepted = true;
 
-    player.Movement.SetRunEnergy(account.RunEnergy);
-    TickLoop.OnTick += player.Movement.RestoreRunEnergy;
+        player.Movement.SetRunEnergy(account.RunEnergy);
 
-    Console.WriteLine($"Login accepted: {player.Name} ({player.Id})");
-    return player;
+        Console.WriteLine($"Login accepted: {player.Name} ({player.Id})");
+        return player;
+    }
+    finally
+    {
+        // Once accepted, HandleClient releases the name on disconnect.
+        if (!accepted)
+            onlineNames.TryRemove(request.PlayerName, out _);
+    }
 }

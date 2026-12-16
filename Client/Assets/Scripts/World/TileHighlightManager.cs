@@ -17,13 +17,21 @@ namespace SessionScape.Client.Assets.Scripts.World
 
         private void Update()
         {
+            if (Camera.main == null || Mouse.current == null)
+                return;
+
             if (mouseHighlight == null)
             {
                 mouseHighlight = DrawHighlight(Vector3.zero, mouseHighlightColor);
+
+                // No map yet (still connecting, or login failed). Try again next frame.
+                if (mouseHighlight == null)
+                    return;
             }
 
             Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.value);
-            if (Physics.Raycast(ray, out RaycastHit hit, float.MaxValue))
+            if (!Networking.ServerConnection.IsPointerOverUI() &&
+                Physics.Raycast(ray, out RaycastHit hit, float.MaxValue))
             {
                 mouseHighlight.SetTile(hit.point);
                 mouseHighlight.Enable();

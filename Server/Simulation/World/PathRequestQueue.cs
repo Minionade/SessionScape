@@ -36,7 +36,14 @@ namespace SessionScape.Server.Simulation.World
 
         public void FinishedProcessingPath(Waypoint[] path, bool success)
         {
-            currentRequest.Callback(path, success);
+            try
+            {
+                currentRequest.Callback(path, success);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[PathRequestQueue] Path callback failed: {ex}");
+            }
 
             isRunning = false;
 

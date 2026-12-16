@@ -28,6 +28,7 @@ namespace SessionScape.Client.Assets.Editor
         private Mesh brushMesh;
         private Material brushMaterial;
         private int lastX, lastZ;
+        private ChunkObject previewChunk;
 
         public override GUIContent toolbarIcon => EditorGUIUtility.IconContent("Exposure");
 
@@ -40,6 +41,12 @@ namespace SessionScape.Client.Assets.Editor
 
             if (chunk.Data == null)
                 return;
+
+            if (previewChunk != chunk)
+            {
+                previewChunk = chunk;
+                RebuildPreview();
+            }
 
             HandleUtility.AddDefaultControl(GUIUtility.GetControlID(FocusType.Passive));
 
@@ -54,13 +61,13 @@ namespace SessionScape.Client.Assets.Editor
         {
             isPainting = false;
             isMarqueeSelecting = false;
-            
-            SceneView.duringSceneGui += SceneView_duringSceneGui;
+            previewChunk = null;
+            Undo.undoRedoPerformed += OnUndoRedo;
         }
 
         public override void OnWillBeDeactivated()
         {
-            SceneView.duringSceneGui -= SceneView_duringSceneGui;
+            Undo.undoRedoPerformed -= OnUndoRedo;
 
             ChunkEditorHelper.DestroyMesh(ref previewGridMesh);
             ChunkEditorHelper.DestroyMesh(ref previewSolidMesh);
@@ -120,12 +127,15 @@ namespace SessionScape.Client.Assets.Editor
             {
                 brushMaterial = ChunkMeshGenerator.GeneratePriorityVertexColorMaterial();
             }
-            if (lastX != x || lastZ != z)
+            if (brushMesh == null || lastX != x || lastZ != z)
             {
+                ChunkMeshGenerator.DestroyMesh(ref brushMesh);
+                lastX = x;
+                lastZ = z;
                 brushMesh = ChunkMeshGenerator.GenerateSingleTileMesh(chunk.Data, x, z, Color.yellow);
             }
 
-            Graphics.DrawMesh(brushMesh, chunk.transform.localToWorldMatrix, brushMaterial, 0);
+            Graphics.DrawMesh(brushMesh, Matrix4x4.identity, brushMaterial, 0);
         }
 
         private void RenderMarqueeSelection(Vector2Int marqueeStart, Vector2Int marqueeEnd)
@@ -303,6 +313,20 @@ namespace SessionScape.Client.Assets.Editor
             return mesh;
         }
 
+        private void OnUndoRedo()
+        {
+            if (chunk != null && chunk.Data != null)
+                RebuildPreview();
+        }
+
+        private void RebuildPreview()
+        {
+            ChunkMeshGenerator.DestroyMesh(ref previewGridMesh);
+            ChunkMeshGenerator.DestroyMesh(ref previewSolidMesh);
+            ChunkMeshGenerator.DestroyMesh(ref brushMesh);
+            SceneView.RepaintAll();
+        }
+
         private void RebuildMesh()
         {
             ChunkMeshGenerator.DestroyMesh(ref previewGridMesh);
@@ -328,14 +352,6 @@ namespace SessionScape.Client.Assets.Editor
             int z = Mathf.FloorToInt(hitInfo.point.z);
             TileCoordinateMath.WorldToLocalTile(x, z, out outX, out outZ);
             return true;
-        }
-
-        private void SceneView_duringSceneGui(SceneView obj)
-        {
-            if (brushMesh == null || brushMaterial == null || chunk == null)
-                return;
-
-            //Graphics.DrawMesh(brushMesh, chunk.transform.localToWorldMatrix, brushMaterial, 0);
         }
     }
 }
