@@ -49,7 +49,14 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         private readonly ConcurrentQueue<string> _gatheringQueue = new();
         private InventorySnapshot _inventory = new();
         private SkillSnapshot _skills = new();
-        private bool _showInventory, _showSkills;
+        private enum OpenPanel
+        {
+            None,
+            Inventory,
+            Skills
+        }
+
+        private OpenPanel _openPanel;
         private Vector2 _scrollPos;
 
         // Debug Sprint
@@ -59,22 +66,26 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         private GUIStyle _idleButtonStyle;
         private GUIStyle _runningButtonStyle;
 
-        // One definition of where the UI is, used for both drawing and click blocking.
+        // Keep layout and pointer blocking in sync. IMGUI coordinates are measured from the top-left.
         private static Rect RunButtonRect => new Rect(Screen.width - 70f - 15f, 15f, 70f, 70f);
         private static Rect ChatBoxRect => new Rect(15f, Screen.height - 200f - 15f, 300f, 200f);
-        private static Rect InventoryPanelRect => new Rect(15f, 55f, 290f, 350f);
-        private static Rect SkillsPanelRect => new Rect(315f, 55f, 250f, 230f);
+        private static Rect InventoryMenuRect => new Rect(Screen.width - 220f - 15f, Screen.height - 32f - 15f, 220f, 32f);
+        private static Rect InventoryPanelRect => new Rect(Screen.width - 290f - 15f, Screen.height - 350f - 62f, 290f, 350f);
+        private static Rect SkillsPanelRect => new Rect(Screen.width - 250f - 15f, Screen.height - 230f - 62f, 250f, 230f);
 
-        public static bool IsPointerOverUI()
+        private bool IsPointerOverUI()
         {
             if (Mouse.current == null)
                 return false;
 
-            // The mouse is measured from the bottom of the screen, IMGUI from the top.
             Vector2 mouse = Mouse.current.position.ReadValue();
             mouse.y = Screen.height - mouse.y;
 
-            return RunButtonRect.Contains(mouse) || ChatBoxRect.Contains(mouse) || InventoryPanelRect.Contains(mouse) || SkillsPanelRect.Contains(mouse);
+            return RunButtonRect.Contains(mouse)
+                || ChatBoxRect.Contains(mouse)
+                || InventoryMenuRect.Contains(mouse)
+                || (_openPanel == OpenPanel.Inventory && InventoryPanelRect.Contains(mouse))
+                || (_openPanel == OpenPanel.Skills && SkillsPanelRect.Contains(mouse));
         }
 
         void Start()
@@ -405,13 +416,22 @@ namespace SessionScape.Client.Assets.Scripts.Networking
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
 
-            GUILayout.BeginArea(new Rect(15f, 15f, 220f, 32f));
+            GUILayout.BeginArea(InventoryMenuRect);
             GUILayout.BeginHorizontal();
-            _showInventory = GUILayout.Toggle(_showInventory, "Inventory", GUI.skin.button);
-            _showSkills = GUILayout.Toggle(_showSkills, "Skills", GUI.skin.button);
-            GUILayout.EndHorizontal(); GUILayout.EndArea();
-            if (_showInventory) DrawInventoryPanel();
-            if (_showSkills) DrawSkillsPanel();
+            if (GUILayout.Button("Inventory", GUI.skin.button))
+            {
+                _openPanel = _openPanel == OpenPanel.Inventory ? OpenPanel.None : OpenPanel.Inventory;
+            }
+
+            if (GUILayout.Button("Skills", GUI.skin.button))
+            {
+                _openPanel = _openPanel == OpenPanel.Skills ? OpenPanel.None : OpenPanel.Skills;
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+
+            if (_openPanel == OpenPanel.Inventory) DrawInventoryPanel();
+            else if (_openPanel == OpenPanel.Skills) DrawSkillsPanel();
         }
 
         void DrawInventoryPanel()
