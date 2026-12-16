@@ -74,7 +74,7 @@ namespace SessionScape.Client.Assets.Scripts.Networking
             Vector2 mouse = Mouse.current.position.ReadValue();
             mouse.y = Screen.height - mouse.y;
 
-            return RunButtonRect.Contains(mouse) || ChatBoxRect.Contains(mouse) || (_showInventory && InventoryPanelRect.Contains(mouse)) || (_showSkills && SkillsPanelRect.Contains(mouse));
+            return RunButtonRect.Contains(mouse) || ChatBoxRect.Contains(mouse) || InventoryPanelRect.Contains(mouse) || SkillsPanelRect.Contains(mouse);
         }
 
         void Start()

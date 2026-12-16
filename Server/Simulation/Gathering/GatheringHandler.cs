@@ -18,7 +18,7 @@ namespace SessionScape.Server.Simulation.Gathering {
    var def=GatheringDefinitions.All.FirstOrDefault(x=>string.Equals(x.AssetLabel,target.Value.Asset.AssetLabel,StringComparison.OrdinalIgnoreCase));
    if(def==null||(_verb==InteractionVerb.Mine&&def.Skill!=SkillType.Mining)||(_verb==InteractionVerb.Chop&&def.Skill!=SkillType.Woodcutting)||(_verb==InteractionVerb.Fish&&def.Skill!=SkillType.Fishing)){Reply(action,tick,false,"That resource cannot be gathered this way.");return;}
    var account=action.Player.Account;account.Inventory.Normalize();
-   if(account.Inventory.Count(def.ToolItemId)<1){Reply(action,tick,false,"You need the appropriate tool in your inventory.");return;}
+   if(!HasTool(account.Inventory,def)){Reply(action,tick,false,"You need the appropriate tool in your inventory.");return;}
    var progress=account.Skills.GetValueOrDefault(def.Skill)??new SkillProgress();
    if(progress.Level<def.RequiredLevel){Reply(action,tick,false,$"You need level {def.RequiredLevel} {def.Skill} to do that.");return;}
    if(_depletedUntil.TryGetValue(id,out long until)&&tick<until){Reply(action,tick,false,"This resource has been depleted.");return;}
@@ -59,7 +59,7 @@ namespace SessionScape.Server.Simulation.Gathering {
     if(s.Definition.Skill!=SkillType.Fishing&&_random.NextDouble()<.12){_depletedUntil[s.InstanceId]=tick+s.Definition.RespawnTicks;_sessions.Remove(pair.Key);Notify(s.Player,"The resource is depleted.");}
    }
   }
-  private (AssetInstanceData Asset,int WorldX,int WorldZ)? FindAsset(int id){
+  private static bool HasTool(InventoryData inventory,GatheringDefinition def){\n   if(def.Skill==SkillType.Mining)return Enumerable.Range(1001,6).Any(id=>inventory.Count(id)>0);\n   if(def.Skill==SkillType.Woodcutting)return Enumerable.Range(1101,6).Any(id=>inventory.Count(id)>0);\n   return inventory.Count(def.ToolItemId)>0;\n  }\n  private (AssetInstanceData Asset,int WorldX,int WorldZ)? FindAsset(int id){
    foreach(var c in _map.GetAllChunks())if(c.TryGetAsset(id,out var a))return(a,c.LocalX*WorldConstants.ChunkSize+(int)MathF.Floor(a.X),c.LocalZ*WorldConstants.ChunkSize+(int)MathF.Floor(a.Z));
    return null;
   }
