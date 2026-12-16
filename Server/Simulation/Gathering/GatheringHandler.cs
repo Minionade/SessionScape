@@ -39,7 +39,7 @@ namespace SessionScape.Server.Simulation.Gathering {
     });
     return;
    }
-   _sessions[action.Player.Id.ToString()]=new Session{Player=action.Player,Definition=def,InstanceId=id,NextAttempt=tick+3};
+   _sessions[action.Player.Id.ToString()]=new Session{Player=action.Player,Definition=def,InstanceId=id,NextAttempt=tick+def.AttemptIntervalTicks};
    Reply(action,tick,true,"");Notify(action.Player,"You begin gathering.");
   }
   public void Stop(PlayerState p)=>_sessions.Remove(p.Id.ToString());
