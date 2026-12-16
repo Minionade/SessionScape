@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 namespace SessionScape.Main.Items {
 public static class ItemCatalog {
  private static readonly Dictionary<int,ItemDefinition> Items=Build();

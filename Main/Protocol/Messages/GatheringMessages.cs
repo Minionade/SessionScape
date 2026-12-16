@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SessionScape.Main.Items; using SessionScape.Main.Skills;
 namespace SessionScape.Main.Protocol.Messages {
 public class InventorySnapshot { public List<ItemStack?> Slots {get;set;}=new(); }

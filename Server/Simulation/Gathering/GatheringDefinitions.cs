@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SessionScape.Main.Skills;
 namespace SessionScape.Server.Simulation.Gathering {
 public sealed class GatheringDefinition { public string AssetLabel{get;init;}=""; public SkillType Skill{get;init;} public int RequiredLevel{get;init;} public int ToolItemId{get;init;} public int ProductItemId{get;init;} public double Experience{get;init;} public int RespawnTicks{get;init;}=30; public double BaseSuccessChance{get;init;}=.25; }

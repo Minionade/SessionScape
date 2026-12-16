@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 namespace SessionScape.Main.Items {
 public class InventoryData {
  public const int SlotCount=28;
