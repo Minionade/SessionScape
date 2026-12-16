@@ -17,6 +17,8 @@ namespace SessionScape.Client.Assets.Scripts.Networking
 {
     public class ServerConnection : MonoBehaviour
     {
+        private static ServerConnection _instance;
+
         public static event Action<Transform> onPlayerConnected;
 
         [SerializeField] private string host = "127.0.0.1";
@@ -73,7 +75,12 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         private static Rect InventoryPanelRect => new Rect(Screen.width - 290f - 15f, Screen.height - 350f - 62f, 290f, 350f);
         private static Rect SkillsPanelRect => new Rect(Screen.width - 250f - 15f, Screen.height - 230f - 62f, 250f, 230f);
 
-        private bool IsPointerOverUI()
+        public static bool IsPointerOverUI()
+        {
+            return _instance != null && _instance.IsPointerOverUIInternal();
+        }
+
+        private bool IsPointerOverUIInternal()
         {
             if (Mouse.current == null)
                 return false;
@@ -86,6 +93,17 @@ namespace SessionScape.Client.Assets.Scripts.Networking
                 || InventoryMenuRect.Contains(mouse)
                 || (_openPanel == OpenPanel.Inventory && InventoryPanelRect.Contains(mouse))
                 || (_openPanel == OpenPanel.Skills && SkillsPanelRect.Contains(mouse));
+        }
+
+        void Awake()
+        {
+            _instance = this;
+        }
+
+        void OnDestroy()
+        {
+            if (_instance == this)
+                _instance = null;
         }
 
         void Start()
