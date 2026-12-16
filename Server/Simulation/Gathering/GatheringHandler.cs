@@ -59,7 +59,12 @@ namespace SessionScape.Server.Simulation.Gathering {
     if(s.Definition.Skill!=SkillType.Fishing&&_random.NextDouble()<.12){_depletedUntil[s.InstanceId]=tick+s.Definition.RespawnTicks;_sessions.Remove(pair.Key);Notify(s.Player,"The resource is depleted.");}
    }
   }
-  private static bool HasTool(InventoryData inventory,GatheringDefinition def){\n   if(def.Skill==SkillType.Mining)return Enumerable.Range(1001,6).Any(id=>inventory.Count(id)>0);\n   if(def.Skill==SkillType.Woodcutting)return Enumerable.Range(1101,6).Any(id=>inventory.Count(id)>0);\n   return inventory.Count(def.ToolItemId)>0;\n  }\n  private (AssetInstanceData Asset,int WorldX,int WorldZ)? FindAsset(int id){
+  private static bool HasTool(InventoryData inventory,GatheringDefinition def){
+   if(def.Skill==SkillType.Mining)return Enumerable.Range(1001,6).Any(id=>inventory.Count(id)>0);
+   if(def.Skill==SkillType.Woodcutting)return Enumerable.Range(1101,6).Any(id=>inventory.Count(id)>0);
+   return inventory.Count(def.ToolItemId)>0;
+  }
+  private (AssetInstanceData Asset,int WorldX,int WorldZ)? FindAsset(int id){
    foreach(var c in _map.GetAllChunks())if(c.TryGetAsset(id,out var a))return(a,c.LocalX*WorldConstants.ChunkSize+(int)MathF.Floor(a.X),c.LocalZ*WorldConstants.ChunkSize+(int)MathF.Floor(a.Z));
    return null;
   }
