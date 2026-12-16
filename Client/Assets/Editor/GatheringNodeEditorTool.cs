@@ -15,7 +15,7 @@ namespace SessionScape.Client.Assets.Editor
     [EditorTool("Gathering Node Painter", typeof(ChunkObject))]
     public class GatheringNodeEditorTool : EditorTool
     {
-        private const string AssetRegistryPath = "Client/Assets/Data/Asset Registry.asset";
+        private const string AssetRegistryPath = "Assets/Data/Asset Registry.asset";
 
         private ChunkObject chunk;
         private AssetRegistry assetRegistry;
