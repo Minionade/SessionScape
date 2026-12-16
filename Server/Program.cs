@@ -6,6 +6,7 @@ using SessionScape.Server.Simulation;
 using SessionScape.Server.Simulation.Handlers;
 using SessionScape.Server.Simulation.Handlers.Interaction;
 using SessionScape.Server.Simulation.Handlers.Interactions;
+using SessionScape.Server.Simulation.Gathering;
 using SessionScape.Server.Simulation.World;
 using System.Collections.Concurrent;
 using System.Net;
@@ -50,6 +51,19 @@ var mobAiSystem = new MobAiSystem(world, pathRequestQueue);
 
 var resolver = new InteractionResolver();
 resolver.Register(new WalkHereHandler(world, chunkStreamer, pathRequestQueue));
+GatheringHandler? miningHandler = null, woodcuttingHandler = null, fishingHandler = null;
+Action<PlayerState> stopGathering = player =>
+{
+    miningHandler?.Stop(player);
+    woodcuttingHandler?.Stop(player);
+    fishingHandler?.Stop(player);
+};
+miningHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Mine, stopGathering);
+woodcuttingHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Chop, stopGathering);
+fishingHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Fish, stopGathering);
+resolver.Register(miningHandler);
+resolver.Register(woodcuttingHandler);
+resolver.Register(fishingHandler);
 
 var registry = new MessageHandlerRegistry();
 registry.Register(new InteractionHandler(resolver));
@@ -58,6 +72,9 @@ registry.Register(new SprintHandler(world));
 registry.Register(new ChatHandler(world));
 
 var tickLoop = new TickLoop(registry);
+TickLoop.OnTick += miningHandler.Tick;
+TickLoop.OnTick += woodcuttingHandler.Tick;
+TickLoop.OnTick += fishingHandler.Tick;
 tickLoop.Start();
 
 var listener = new TcpListener(IPAddress.Any, 7777);
@@ -119,6 +136,11 @@ void HandleClient(TcpClient client)
         world.BroadcastToAll(MessageEnvelope.Create(MessageType.EntityUpdate, 0, 0,
             new EntityUpdate { Entity = EntitySnapshotHelper.AsSnapshot(player) }));
 
+        MessageFramer.WriteMessage(stream, MessageEnvelope.Create(MessageType.InventorySnapshot, 0, 0,
+            new InventorySnapshot { Slots = player.Account.Inventory.Slots }));
+        MessageFramer.WriteMessage(stream, MessageEnvelope.Create(MessageType.SkillSnapshot, 0, 0,
+            new SkillSnapshot { Skills = player.Account.Skills }));
+
         // The client only hears about energy when it changes, so send the starting value.
         MessageFramer.WriteMessage(stream, MessageEnvelope.Create(MessageType.RunEnergyUpdate, 0, 0,
             new RunEnergyUpdate { RunEnergy = player.Movement.RunEnergy }));
@@ -151,6 +173,9 @@ void HandleClient(TcpClient client)
 
 void RemoveFromWorld(PlayerState player)
 {
+    miningHandler.Stop(player);
+    woodcuttingHandler.Stop(player);
+    fishingHandler.Stop(player);
     TickLoop.OnTick -= player.Movement.RestoreRunEnergy;
 
     player.Account.X = player.X;

@@ -1,67 +1,9 @@
-﻿namespace SessionScape.Server.Simulation
-{
-    public static class AccountSerializer
-    {
-        public static byte[] Serialize(PlayerAccount account)
-        {
-            using MemoryStream stream = new();
-            using BinaryWriter writer = new(stream);
-
-            writer.Write(account.Name ?? string.Empty);
-
-            WriteByteArray(writer, account.PasswordHash);
-            WriteByteArray(writer, account.PasswordSalt);
-
-            writer.Write(account.X);
-            writer.Write(account.Y);
-            writer.Write(account.Z);
-            writer.Write(account.RunEnergy);
-
-            writer.Flush();
-
-            return stream.ToArray();
-        }
-
-        public static PlayerAccount Deserialize(byte[] data)
-        {
-            using MemoryStream stream = new(data);
-            using BinaryReader reader = new(stream);
-
-            PlayerAccount account = new()
-            {
-                Name = reader.ReadString(),
-                PasswordHash = ReadByteArray(reader),
-                PasswordSalt = ReadByteArray(reader),
-
-                X = reader.ReadInt32(),
-                Y = reader.ReadSingle(),
-                Z = reader.ReadInt32(),
-                RunEnergy = reader.ReadDouble()
-            };
-
-            return account;
-        }
-
-        public static void WriteByteArray(BinaryWriter writer, byte[] data)
-        {
-            if (data == null)
-            {
-                writer.Write(-1);
-                return;
-            }
-
-            writer.Write(data.Length);
-            writer.Write(data);
-        }
-
-        public static byte[] ReadByteArray(BinaryReader reader)
-        {
-            int length = reader.ReadInt32();
-
-            if (length < 0)
-                return null;
-
-            return reader.ReadBytes(length);
-        }
-    }
-}
+using SessionScape.Main.Items;using SessionScape.Main.Skills;
+namespace SessionScape.Server.Simulation {
+ public static class AccountSerializer {
+ private const int Magic=0x53435332;
+ public static byte[] Serialize(PlayerAccount a){using MemoryStream ms=new();using BinaryWriter w=new(ms);w.Write(Magic);w.Write(a.Name??"");WriteByteArray(w,a.PasswordHash);WriteByteArray(w,a.PasswordSalt);w.Write(a.X);w.Write(a.Y);w.Write(a.Z);w.Write(a.RunEnergy);a.Inventory.Normalize();for(int i=0;i<InventoryData.SlotCount;i++){var s=a.Inventory.Slots[i];w.Write(s!=null);if(s!=null){w.Write(s.ItemId);w.Write(s.Quantity);}}foreach(SkillType s in Enum.GetValues(typeof(SkillType)))w.Write(a.Skills.GetValueOrDefault(s)?.Experience??0);return ms.ToArray();}
+ public static PlayerAccount Deserialize(byte[] data){using MemoryStream ms=new(data);using BinaryReader r=new(ms);int marker=r.ReadInt32();ms.Position=0;bool modern=marker==Magic;if(modern)r.ReadInt32();PlayerAccount a=new(){Name=r.ReadString(),PasswordHash=ReadByteArray(r),PasswordSalt=ReadByteArray(r),X=r.ReadInt32(),Y=r.ReadSingle(),Z=r.ReadInt32(),RunEnergy=r.ReadDouble()};if(modern){a.Inventory=new InventoryData();for(int i=0;i<InventoryData.SlotCount;i++)if(r.ReadBoolean())a.Inventory.Slots[i]=new ItemStack{ItemId=r.ReadInt32(),Quantity=r.ReadInt32()};a.Skills=new();foreach(SkillType s in Enum.GetValues(typeof(SkillType)))a.Skills[s]=new SkillProgress{Experience=r.ReadDouble()};}return a;}
+ public static void WriteByteArray(BinaryWriter w,byte[] data){if(data==null){w.Write(-1);return;}w.Write(data.Length);w.Write(data);}
+ public static byte[] ReadByteArray(BinaryReader r){int n=r.ReadInt32();return n<0?null:r.ReadBytes(n);}
+ }} 

@@ -17,7 +17,10 @@ namespace SessionScape.Main.Protocol.Messages
         TalkTo,
         Examine,
         Consume,
-        Drop
+        Drop,
+        Mine,
+        Chop,
+        Fish
     }
 
     public class InteractionRequest

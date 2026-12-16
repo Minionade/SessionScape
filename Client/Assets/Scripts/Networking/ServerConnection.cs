@@ -2,6 +2,8 @@ using SessionScape.Client.Assets.Scripts.World;
 using SessionScape.Main.Protocol;
 using SessionScape.Main.Protocol.Messages;
 using SessionScape.Main.World;
+using SessionScape.Main.Items;
+using SessionScape.Main.Skills;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -42,6 +44,12 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         private string _chatInput = "";
         private readonly ConcurrentQueue<string> _incomingChatQueue = new();
         private readonly List<string> _chatLog = new();
+        private readonly ConcurrentQueue<InventorySnapshot> _inventoryQueue = new();
+        private readonly ConcurrentQueue<SkillSnapshot> _skillsQueue = new();
+        private readonly ConcurrentQueue<string> _gatheringQueue = new();
+        private InventorySnapshot _inventory = new();
+        private SkillSnapshot _skills = new();
+        private bool _showInventory, _showSkills;
         private Vector2 _scrollPos;
 
         // Debug Sprint
@@ -54,6 +62,8 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         // One definition of where the UI is, used for both drawing and click blocking.
         private static Rect RunButtonRect => new Rect(Screen.width - 70f - 15f, 15f, 70f, 70f);
         private static Rect ChatBoxRect => new Rect(15f, Screen.height - 200f - 15f, 300f, 200f);
+        private static Rect InventoryPanelRect => new Rect(15f, 55f, 290f, 350f);
+        private static Rect SkillsPanelRect => new Rect(315f, 55f, 250f, 230f);
 
         public static bool IsPointerOverUI()
         {
@@ -64,7 +74,7 @@ namespace SessionScape.Client.Assets.Scripts.Networking
             Vector2 mouse = Mouse.current.position.ReadValue();
             mouse.y = Screen.height - mouse.y;
 
-            return RunButtonRect.Contains(mouse) || ChatBoxRect.Contains(mouse);
+            return RunButtonRect.Contains(mouse) || ChatBoxRect.Contains(mouse) || InventoryPanelRect.Contains(mouse) || SkillsPanelRect.Contains(mouse);
         }
 
         void Start()
@@ -87,6 +97,9 @@ namespace SessionScape.Client.Assets.Scripts.Networking
             {
                 _runEnergy = (float)energy;
             }
+            while (_inventoryQueue.TryDequeue(out var inventory)) _inventory = inventory;
+            while (_skillsQueue.TryDequeue(out var skills)) _skills = skills;
+            while (_gatheringQueue.TryDequeue(out var message)) _chatLog.Add(message);
 
             if (_entityManager.PlayerEntity != null)
             {
@@ -100,10 +113,16 @@ namespace SessionScape.Client.Assets.Scripts.Networking
                 Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.value);
                 if (Physics.Raycast(ray, out var hit, float.MaxValue))
                 {
-                    int x = Mathf.FloorToInt(hit.point.x);
-                    int z = Mathf.FloorToInt(hit.point.z);
-
-                    SendWalkHere(x, z);
+                    var resource = hit.collider.GetComponentInParent<WorldPropAsset>();
+                    if (resource != null && resource.InstanceId > 0)
+                    {
+                        InteractionVerb verb = resource.AssetLabel.Contains("rock", StringComparison.OrdinalIgnoreCase) ? InteractionVerb.Mine :
+                            resource.AssetLabel.Contains("tree", StringComparison.OrdinalIgnoreCase) ? InteractionVerb.Chop :
+                            resource.AssetLabel.Contains("fishing_spot", StringComparison.OrdinalIgnoreCase) ? InteractionVerb.Fish : InteractionVerb.Examine;
+                        if (verb != InteractionVerb.Examine) SendGatheringRequest(resource.InstanceId, verb);
+                        else SendWalkHere(Mathf.FloorToInt(hit.point.x), Mathf.FloorToInt(hit.point.z));
+                    }
+                    else SendWalkHere(Mathf.FloorToInt(hit.point.x), Mathf.FloorToInt(hit.point.z));
                 }
             }
         }
@@ -112,6 +131,9 @@ namespace SessionScape.Client.Assets.Scripts.Networking
         {
             _registry.Register(new EchoResponseHandler());
             _registry.Register(new InteractionResponseHandler());
+            _registry.Register(new InventorySnapshotHandler(_inventoryQueue));
+            _registry.Register(new SkillSnapshotHandler(_skillsQueue));
+            _registry.Register(new GatheringUpdateHandler(_gatheringQueue));
             _registry.Register(new EntityMovementUpdateHandler(_entityManager));
             _registry.Register(new RunUpdateHandler(_entityManager));
             _registry.Register(new RunEnergyUpdateHandler(_runEnergyUpdateQueue));
@@ -228,6 +250,13 @@ namespace SessionScape.Client.Assets.Scripts.Networking
                 Debug.LogError("Chunk sync failed: " + ex.Message);
                 return false;
             }
+        }
+
+        void SendGatheringRequest(int instanceId, InteractionVerb verb)
+        {
+            var envelope = MessageEnvelope.Create(MessageType.InteractionRequest, _seq++, 0,
+                new InteractionRequest { TargetType = InteractionTargetType.WorldObject, Verb = verb, EntityId = instanceId.ToString() });
+            MessageFramer.WriteMessage(_stream, envelope);
         }
 
         void SendWalkHere(int x, int z)
@@ -374,6 +403,28 @@ namespace SessionScape.Client.Assets.Scripts.Networking
             }
 
             GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+
+            GUILayout.BeginArea(new Rect(15f, 15f, 220f, 32f));
+            GUILayout.BeginHorizontal();
+            _showInventory = GUILayout.Toggle(_showInventory, "Inventory", GUI.skin.button);
+            _showSkills = GUILayout.Toggle(_showSkills, "Skills", GUI.skin.button);
+            GUILayout.EndHorizontal(); GUILayout.EndArea();
+            if (_showInventory) DrawInventoryPanel();
+            if (_showSkills) DrawSkillsPanel();
+        }
+
+        void DrawInventoryPanel()
+        {
+            GUILayout.BeginArea(InventoryPanelRect, GUI.skin.box); GUILayout.Label("Inventory (28 slots)");
+            for (int i=0;i<InventoryData.SlotCount;i++) { var slot=i<_inventory.Slots.Count?_inventory.Slots[i]:null; string label=slot!=null&&ItemCatalog.TryGet(slot.ItemId,out var item)?$"{i+1}. {item.Name} x{slot.Quantity}":$"{i+1}. Empty"; GUILayout.Label(label); }
+            GUILayout.EndArea();
+        }
+
+        void DrawSkillsPanel()
+        {
+            GUILayout.BeginArea(SkillsPanelRect, GUI.skin.box); GUILayout.Label("Skills");
+            foreach(SkillType skill in Enum.GetValues(typeof(SkillType))) { var progress=_skills.Skills!=null&&_skills.Skills.TryGetValue(skill,out var value)?value:new SkillProgress(); GUILayout.Label($"{skill}: Level {progress.Level} ({progress.Experience:0} XP)"); }
             GUILayout.EndArea();
         }
 
