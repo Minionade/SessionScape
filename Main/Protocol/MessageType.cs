@@ -33,6 +33,6 @@ namespace SessionScape.Main.Protocol
         // *5000. GUI
         RunRequest = 5001,
         RunUpdate = 5002,
-        RunEnergyUpdate = 5003,
+        RunEnergyUpdate = 5003,\n\n        InventorySnapshot = 5101,\n        SkillSnapshot = 5102,\n        GatheringUpdate = 5103,
     }
 }
