@@ -51,9 +51,16 @@ var mobAiSystem = new MobAiSystem(world, pathRequestQueue);
 
 var resolver = new InteractionResolver();
 resolver.Register(new WalkHereHandler(world, chunkStreamer, pathRequestQueue));
-var miningHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Mine);
-var woodcuttingHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Chop);
-var fishingHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Fish);
+GatheringHandler? miningHandler = null, woodcuttingHandler = null, fishingHandler = null;
+Action<PlayerState> stopGathering = player =>
+{
+    miningHandler?.Stop(player);
+    woodcuttingHandler?.Stop(player);
+    fishingHandler?.Stop(player);
+};
+miningHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Mine, stopGathering);
+woodcuttingHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Chop, stopGathering);
+fishingHandler = new GatheringHandler(worldMap, world, pathRequestQueue, InteractionVerb.Fish, stopGathering);
 resolver.Register(miningHandler);
 resolver.Register(woodcuttingHandler);
 resolver.Register(fishingHandler);
@@ -166,6 +173,9 @@ void HandleClient(TcpClient client)
 
 void RemoveFromWorld(PlayerState player)
 {
+    miningHandler.Stop(player);
+    woodcuttingHandler.Stop(player);
+    fishingHandler.Stop(player);
     TickLoop.OnTick -= player.Movement.RestoreRunEnergy;
 
     player.Account.X = player.X;

@@ -8,9 +8,9 @@ using SessionScape.Server.Simulation.World;
 namespace SessionScape.Server.Simulation.Gathering {
  public sealed class GatheringHandler:IInteractionHandler {
   private sealed class Session { public PlayerState Player=null!;public GatheringDefinition Definition=null!;public int InstanceId;public long NextAttempt; }
-  private readonly WorldMap _map;private readonly WorldState _world;private readonly PathRequestQueue _paths;private readonly InteractionVerb _verb;
+  private readonly WorldMap _map;private readonly WorldState _world;private readonly PathRequestQueue _paths;private readonly InteractionVerb _verb;private readonly Action<PlayerState>? _stopOtherSessions;
   private readonly Dictionary<string,Session> _sessions=new();private readonly Dictionary<int,long> _depletedUntil=new();private readonly Random _random=new();
-  public GatheringHandler(WorldMap map,WorldState world,PathRequestQueue paths,InteractionVerb verb){_map=map;_world=world;_paths=paths;_verb=verb;}
+  public GatheringHandler(WorldMap map,WorldState world,PathRequestQueue paths,InteractionVerb verb,Action<PlayerState>? stopOtherSessions=null){_map=map;_world=world;_paths=paths;_verb=verb;_stopOtherSessions=stopOtherSessions;}
   public InteractionTargetType TargetType=>InteractionTargetType.WorldObject;public InteractionVerb Verb=>_verb;
   public void Handle(InteractionRequest data,PendingAction action,long tick){
    if(!int.TryParse(data.EntityId,out int id)){Reply(action,tick,false,"Invalid resource target.");return;}
@@ -22,6 +22,7 @@ namespace SessionScape.Server.Simulation.Gathering {
    var progress=account.Skills.GetValueOrDefault(def.Skill)??new SkillProgress();
    if(progress.Level<def.RequiredLevel){Reply(action,tick,false,$"You need level {def.RequiredLevel} {def.Skill} to do that.");return;}
    if(_depletedUntil.TryGetValue(id,out long until)&&tick<until){Reply(action,tick,false,"This resource has been depleted.");return;}
+   _stopOtherSessions?.Invoke(action.Player);
    _sessions.Remove(action.Player.Id.ToString());
    int tx=target.Value.WorldX,tz=target.Value.WorldZ;
    var destination=(tx,tz);
