@@ -33,6 +33,9 @@ namespace SessionScape.Client.Assets.Editor
                 return;
             }
 
+            if (registry.Entries == null)
+                registry.Entries = new System.Collections.Generic.List<AssetRegistry.Entry>();
+
             int generatedCount = 0;
 
             foreach (GatheringNodeEntry entry in GatheringNodeCatalog.Entries)
