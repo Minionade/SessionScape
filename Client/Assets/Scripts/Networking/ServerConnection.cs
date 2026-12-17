@@ -61,6 +61,8 @@ namespace SessionScape.Client.Assets.Scripts.Networking
 
         private OpenPanel _openPanel;
         private Vector2 _scrollPos;
+        private float _chatContentHeight;
+        private const float ChatBottomThreshold = 24f;
 
         // Debug Sprint
         private readonly ConcurrentQueue<double> _runEnergyUpdateQueue = new();
@@ -412,7 +414,19 @@ namespace SessionScape.Client.Assets.Scripts.Networking
 
             GUILayout.Label("Chat");
 
-            _scrollPos = GUILayout.BeginScrollView(_scrollPos, GUILayout.Height(ChatBoxRect.height - 60f));
+            float chatViewportHeight = ChatBoxRect.height - 60f;
+            float chatTextWidth = ChatBoxRect.width - 24f;
+            bool wasAtBottom = _scrollPos.y >=
+                _chatContentHeight - chatViewportHeight - ChatBottomThreshold;
+
+            _chatContentHeight = 0f;
+            foreach (var line in _chatLog)
+                _chatContentHeight += GUI.skin.label.CalcHeight(new GUIContent(line), chatTextWidth) + 2f;
+
+            if (wasAtBottom)
+                _scrollPos.y = Mathf.Max(0f, _chatContentHeight - chatViewportHeight);
+
+            _scrollPos = GUILayout.BeginScrollView(_scrollPos, GUILayout.Height(chatViewportHeight));
             foreach (var line in _chatLog)
             {
                 GUILayout.Label(line);
