@@ -29,24 +29,6 @@ var chunkStreamer = new ChunkStreamer(worldMap);
 var pathRequestQueue = new PathRequestQueue(worldMap);
 var movementSystem = new MovementSystem(world);
 
-var mobSpawner = new MobSpawner(world);
-
-var random = new Random();
-for (int i = 0; i < 101; i++)
-{
-    int x = random.Next(-32, 33);
-    int z = random.Next(-32, 33);
-    mobSpawner.RegisterSpawnPoint(EntityType.Npc, x, z);
-}
-
-mobSpawner.SpawnAll();
-
-foreach (Entity mob in world.Entities.Values)
-{
-    if (worldMap.TryGetTile(mob.X, mob.Z, out Tile mobTile))
-        mob.Y = mobTile.WorldY;
-}
-
 var mobAiSystem = new MobAiSystem(world, pathRequestQueue);
 
 var resolver = new InteractionResolver();
